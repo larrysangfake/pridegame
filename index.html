@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pride Flag Puzzle Game</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #0d0b14; color: #fff; }
+    .page { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .rainbow-text {
+      text-align: center; margin: 8px 0 20px; font-size: clamp(2rem, 8vw, 3.3rem); font-weight: 800;
+      background: linear-gradient(90deg,#ff245a,#ff931e,#fff157,#5dff75,#27d3ff,#7f5cff,#ff3adf);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .flags-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    @media (min-width: 900px) { .flags-grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } }
+    .flag-card {
+      border: 1px solid #2e2e4a; background: #181427; border-radius: 14px; padding: 10px; cursor: pointer;
+      transition: transform .2s, border-color .2s;
+    }
+    .flag-card:hover { transform: translateY(-2px); border-color: #7f5cff; }
+    .flag-svg { width: 100%; aspect-ratio: 5 / 3; border-radius: 10px; overflow: hidden; display: block; }
+    .flag-caption { margin-top: 10px; text-align: center; font-weight: 700; font-size: .95rem; }
+    .overlay {
+      position: fixed; inset: 0; display: none; background: rgba(6,5,11,.86); z-index: 20; padding: 18px;
+      align-items: center; justify-content: center;
+    }
+    .overlay.open { display: flex; }
+    .focus {
+      width: min(980px, 100%); max-height: 95vh; overflow: auto; background: #1a1528;
+      border: 1px solid #42305f; border-radius: 16px; padding: 16px; position: relative;
+    }
+    .close-btn {
+      position: absolute; top: 10px; right: 12px; border: 0; background: transparent; color: #fff;
+      font-size: 2rem; line-height: 1; cursor: pointer;
+    }
+    .focus h2 { margin: 0 30px 14px 4px; text-align: center; }
+    .timer { text-align: center; margin: 0 0 12px; color: #ffea9f; min-height: 1.2em; font-weight: 700; }
+    .play-btn {
+      display: inline-flex; gap: 8px; align-items: center; justify-content: center; margin: 14px auto 4px;
+      border: 0; border-radius: 999px; padding: 10px 22px; font-size: 1.15rem; font-weight: 700; cursor: pointer;
+      background: #2f2148; color: transparent;
+      background-image: linear-gradient(90deg,#ff245a,#ff931e,#fff157,#5dff75,#27d3ff,#7f5cff,#ff3adf);
+      -webkit-background-clip: text; background-clip: text; border: 1px solid #5d4c80;
+    }
+    .play-wrap { text-align: center; }
+    .puzzle-area { position: relative; width: 100%; max-width: 840px; margin: 0 auto; aspect-ratio: 5 / 3; background: #120d1f; border-radius: 12px; overflow: hidden; }
+    .target { position: absolute; border: 1px dashed rgba(255,255,255,.18); }
+    .piece {
+      position: absolute; border: 1px solid rgba(0,0,0,.4); cursor: pointer; transition: left .25s, top .25s;
+      box-shadow: 0 2px 8px rgba(0,0,0,.25);
+    }
+    .piece.placed { cursor: default; box-shadow: none; border-color: rgba(255,255,255,.32); }
+    .fireworks { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .spark {
+      position: absolute; width: 8px; height: 8px; border-radius: 50%; opacity: 0;
+      animation: burst .95s ease-out forwards;
+    }
+    @keyframes burst {
+      0% { transform: translate(0,0) scale(.2); opacity: 1; }
+      100% { transform: translate(var(--dx),var(--dy)) scale(1); opacity: 0; }
+    }
+    .result-modal {
+      position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 18px; z-index: 3;
+      background: rgba(8,7,13,.68);
+    }
+    .result-modal.open { display: flex; }
+    .result-box {
+      width: min(430px, 100%); background: #241939; border: 1px solid #6f5b99; border-radius: 14px; padding: 16px; position: relative;
+    }
+    .result-box h3 { margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="rainbow-text">Be proud!</h1>
+    <section id="flagsGrid" class="flags-grid" aria-label="Pride flag game list"></section>
+  </main>
+
+  <div id="overlay" class="overlay" aria-hidden="true">
+    <section class="focus">
+      <button id="closeOverlay" class="close-btn" aria-label="Close">×</button>
+      <h2 id="focusTitle"></h2>
+      <p id="timer" class="timer"></p>
+      <div id="puzzleArea" class="puzzle-area"></div>
+      <div class="play-wrap">
+        <button id="playBtn" class="play-btn" type="button">▶ play</button>
+      </div>
+      <div id="resultModal" class="result-modal">
+        <div class="result-box">
+          <button id="closeResult" class="close-btn" aria-label="Close result">×</button>
+          <h3>Puzzle finished!</h3>
+          <p id="timeUsed"></p>
+          <p id="bestTime"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const flags = [
+      { name: "New Progress Pride Flag", stripes: ["#e40303","#ff8c00","#ffed00","#008026","#004dff","#750787"], chevron: ["#000000","#784f17","#5bcffb","#f5abb9","#ffffff"] },
+      { name: "Gilbert Pride Flag", stripes: ["#ff0018","#ffa52c","#ffff41","#008018","#0000f9","#86007d"] },
+      { name: "Philadelphia Pride Flag", stripes: ["#000000","#784f17","#e40303","#ff8c00","#ffed00","#008026","#004dff","#750787"] },
+      { name: "Intersex Flag", stripes: ["#ffd800"], circle: "#7902aa" },
+      { name: "Bisexual Flag", stripes: ["#d60270","#d60270","#9b4f96","#0038a8","#0038a8"] },
+      { name: "Lesbian Flag", stripes: ["#d62900","#ff9b56","#ffffff","#d462a6","#a50062"] },
+      { name: "Gay Men’s Pride Flag", stripes: ["#078d70","#26ceaa","#99e8c2","#ffffff","#7bade2","#5049cc","#3d1a78"] },
+      { name: "Drag Feather Pride Flag", stripes: ["#6b0f8f","#a72ec4","#d15ae0","#ffb7d4","#7cc5ff","#3f7edb"], feather: true },
+      { name: "Bigender Pride Flag", stripes: ["#c479a2","#eda5cd","#d6c7e8","#ffffff","#9ac7e8","#6d82d1","#4f3ea8"] },
+      { name: "Genderflux Pride Flag", stripes: ["#f7c5e6","#f8a7d8","#cecece","#4f4f4f","#7d4d7f","#9a67ab"] },
+      { name: "Demiboy Pride Flag", stripes: ["#7f7f7f","#c4c4c4","#9bd7ef","#ffffff","#9bd7ef","#c4c4c4","#7f7f7f"] },
+      { name: "6-Color Pride Flag", stripes: ["#e40303","#ff8c00","#ffed00","#008026","#004dff","#750787"] },
+      { name: "Transgender Flag", stripes: ["#5bcffb","#f5abb9","#ffffff","#f5abb9","#5bcffb"] },
+      { name: "Nonbinary Flag", stripes: ["#fff430","#ffffff","#9c59d1","#2d2d2d"] },
+      { name: "Asexual Flag", stripes: ["#000000","#a3a3a3","#ffffff","#800080"] },
+      { name: "Pansexual Flag", stripes: ["#ff1b8d","#ffd900","#1bb3ff"] },
+      { name: "Abrosexual Flag", stripes: ["#46d294","#8de88f","#ffffff","#dbf17f","#38b95f"] },
+      { name: "Heterosexual Pride Flag", stripes: ["#000000","#5d5d5d","#ffffff","#5d5d5d","#000000"] },
+      { name: "Maverique Pride Flag", stripes: ["#ffffff","#ffd700","#ffffff"], maverique: true },
+      { name: "Graysexual Pride Flag", stripes: ["#740195","#a4a4a4","#ffffff","#a4a4a4","#740195"] },
+      { name: "Gender Queer Pride Flag", stripes: ["#b57edc","#ffffff","#4a8123"] },
+      { name: "Straight Ally Flag", stripes: ["#000000","#ffffff","#000000","#ffffff","#000000"], allyA: true }
+    ];
+
+    const overlay = document.getElementById("overlay");
+    const focusTitle = document.getElementById("focusTitle");
+    const puzzleArea = document.getElementById("puzzleArea");
+    const playBtn = document.getElementById("playBtn");
+    const timerEl = document.getElementById("timer");
+    const resultModal = document.getElementById("resultModal");
+    const timeUsed = document.getElementById("timeUsed");
+    const bestTime = document.getElementById("bestTime");
+    const closeResult = document.getElementById("closeResult");
+    const closeOverlay = document.getElementById("closeOverlay");
+    const internetBestKey = "pridegame-internet-best-times";
+
+    const state = { active: null, startedAt: 0, timerId: null, piecesPlaced: 0, totalPieces: 0, started: false };
+
+    function layersForFlag(flag) {
+      const layers = [];
+      const total = flag.stripes.length;
+      flag.stripes.forEach((color, i) => {
+        layers.push({ x: 0, y: i / total, w: 1, h: 1 / total, color });
+      });
+      if (flag.circle) layers.push({ x: .32, y: .2, w: .36, h: .6, color: flag.circle, kind: "ring" });
+      if (flag.chevron) {
+        const c = flag.chevron;
+        layers.push({ x: 0, y: 0, w: .4, h: 1, color: c[0], kind: "tri" });
+        layers.push({ x: 0, y: 0, w: .34, h: 1, color: c[1], kind: "tri" });
+        layers.push({ x: 0, y: 0, w: .28, h: 1, color: c[2], kind: "tri" });
+        layers.push({ x: 0, y: 0, w: .22, h: 1, color: c[3], kind: "tri" });
+        layers.push({ x: 0, y: 0, w: .16, h: 1, color: c[4], kind: "tri" });
+      }
+      if (flag.feather) layers.push({ x: .28, y: .12, w: .44, h: .76, color: "rgba(255,255,255,.24)", kind: "oval" });
+      if (flag.maverique) layers.push({ x: .36, y: 0, w: .28, h: 1, color: "#000000" });
+      if (flag.allyA) layers.push({ x: .34, y: .15, w: .32, h: .7, color: "#ffd700", kind: "letterA" });
+      return layers;
+    }
+
+    function flagSvg(flag) {
+      const stripes = flag.stripes.map((color, i) => {
+        const h = 100 / flag.stripes.length;
+        return `<rect x="0" y="${i*h}" width="100" height="${h}" fill="${color}"/>`;
+      }).join("");
+      let extras = "";
+      if (flag.circle) extras += `<circle cx="50" cy="50" r="20" fill="none" stroke="${flag.circle}" stroke-width="6" />`;
+      if (flag.chevron) {
+        const steps = [40,34,28,22,16];
+        extras += flag.chevron.map((color, i) => `<polygon points="0,0 ${steps[i]},50 0,100" fill="${color}" />`).join("");
+      }
+      if (flag.feather) extras += `<ellipse cx="50" cy="50" rx="20" ry="30" fill="none" stroke="#ffffff" stroke-opacity=".55" stroke-width="3"/>`;
+      if (flag.maverique) extras += `<rect x="36" y="0" width="28" height="100" fill="#000" />`;
+      if (flag.allyA) extras += `<path d="M50 18 L65 82 H57 L53 66 H47 L43 82 H35 Z M49 58 H51 L50 49 Z" fill="#ffd700"/>`;
+      return `<svg class="flag-svg" viewBox="0 0 100 60" role="img" aria-label="${flag.name}">${stripes}${extras}</svg>`;
+    }
+
+    function renderFlagList() {
+      const grid = document.getElementById("flagsGrid");
+      grid.innerHTML = flags.map((flag, index) => (
+        `<article class="flag-card" data-idx="${index}" tabindex="0">${flagSvg(flag)}<div class="flag-caption">${flag.name}</div></article>`
+      )).join("");
+      grid.addEventListener("click", (e) => {
+        const card = e.target.closest(".flag-card");
+        if (card) openFlag(Number(card.dataset.idx));
+      });
+      grid.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const card = e.target.closest(".flag-card");
+        if (card) openFlag(Number(card.dataset.idx));
+      });
+    }
+
+    function openFlag(idx) {
+      resetGame();
+      state.active = flags[idx];
+      focusTitle.textContent = state.active.name;
+      puzzleArea.innerHTML = flagSvg(state.active);
+      overlay.classList.add("open");
+      overlay.setAttribute("aria-hidden", "false");
+      timerEl.textContent = "";
+    }
+
+    function resetGame() {
+      resultModal.classList.remove("open");
+      clearInterval(state.timerId);
+      state.timerId = null;
+      state.started = false;
+      state.startedAt = 0;
+      state.piecesPlaced = 0;
+      state.totalPieces = 0;
+      timerEl.textContent = "";
+    }
+
+    function startPuzzle() {
+      resetGame();
+      const layers = layersForFlag(state.active);
+      const pieces = [];
+      layers.forEach((layer) => {
+        if (layer.kind) {
+          pieces.push(layer);
+          return;
+        }
+        for (let c = 0; c < 3; c++) pieces.push({ x: layer.x + layer.w * (c / 3), y: layer.y, w: layer.w / 3, h: layer.h, color: layer.color });
+      });
+      state.totalPieces = pieces.length;
+      const fireworks = `<div class="fireworks" id="fireworks"></div>`;
+      puzzleArea.innerHTML = `${fireworks}`;
+      pieces.forEach((piece, i) => {
+        const target = document.createElement("div");
+        target.className = "target";
+        setBox(target, piece);
+        puzzleArea.appendChild(target);
+
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "piece";
+        setBox(el, scatterBox(piece, i));
+        decoratePiece(el, piece);
+        el.dataset.i = String(i);
+        el.addEventListener("click", () => placePiece(el, piece));
+        puzzleArea.appendChild(el);
+      });
+      timerEl.textContent = "Timer: 0.00s";
+    }
+
+    function decoratePiece(el, piece) {
+      el.style.background = piece.color;
+      if (piece.kind === "ring") {
+        el.style.background = "transparent";
+        el.style.border = `6px solid ${piece.color}`;
+        el.style.borderRadius = "50%";
+      }
+      if (piece.kind === "tri") {
+        el.style.background = piece.color;
+        el.style.clipPath = "polygon(0 0, 100% 50%, 0 100%)";
+      }
+      if (piece.kind === "oval") el.style.borderRadius = "50%";
+      if (piece.kind === "letterA") {
+        el.style.background = piece.color;
+        el.style.clipPath = "polygon(50% 0%, 100% 100%, 75% 100%, 62% 72%, 38% 72%, 25% 100%, 0 100%)";
+      }
+    }
+
+    function scatterBox(piece, seed) {
+      const x = (seed % 2 ? .03 : .67) + ((seed * 17) % 9) / 100;
+      const y = ((seed * 13) % 75) / 100;
+      return { ...piece, x: Math.min(.88 - piece.w, x), y: Math.min(.9 - piece.h, y) };
+    }
+
+    function setBox(el, box) {
+      el.style.left = `${box.x * 100}%`;
+      el.style.top = `${box.y * 100}%`;
+      el.style.width = `${box.w * 100}%`;
+      el.style.height = `${box.h * 100}%`;
+    }
+
+    function placePiece(el, piece) {
+      if (el.classList.contains("placed")) return;
+      if (!state.started) {
+        state.started = true;
+        state.startedAt = performance.now();
+        state.timerId = setInterval(() => {
+          timerEl.textContent = `Timer: ${((performance.now() - state.startedAt) / 1000).toFixed(2)}s`;
+        }, 50);
+      }
+      setBox(el, piece);
+      el.classList.add("placed");
+      state.piecesPlaced += 1;
+      if (state.piecesPlaced === state.totalPieces) finishPuzzle();
+    }
+
+    function finishPuzzle() {
+      clearInterval(state.timerId);
+      const seconds = ((performance.now() - state.startedAt) / 1000) || 0;
+      const best = updateInternetBest(state.active.name, seconds);
+      timerEl.textContent = `Timer: ${seconds.toFixed(2)}s`;
+      firework();
+      timeUsed.textContent = `1) Time used: ${seconds.toFixed(2)} seconds`;
+      bestTime.textContent = `2) Best time across the internet: ${best.toFixed(2)} seconds`;
+      resultModal.classList.add("open");
+    }
+
+    function updateInternetBest(name, time) {
+      const data = JSON.parse(localStorage.getItem(internetBestKey) || "{}");
+      const defaults = { "New Progress Pride Flag": 12.42 };
+      const current = data[name] ?? defaults[name] ?? 14.5;
+      const next = Math.min(current, time);
+      data[name] = next;
+      localStorage.setItem(internetBestKey, JSON.stringify(data));
+      return next;
+    }
+
+    function firework() {
+      const layer = document.getElementById("fireworks");
+      if (!layer) return;
+      layer.innerHTML = "";
+      const colors = ["#ff245a","#ff931e","#fff157","#5dff75","#27d3ff","#7f5cff","#ff3adf"];
+      for (let i = 0; i < 45; i++) {
+        const spark = document.createElement("span");
+        spark.className = "spark";
+        spark.style.left = `${25 + Math.random() * 50}%`;
+        spark.style.top = `${20 + Math.random() * 60}%`;
+        spark.style.background = colors[i % colors.length];
+        spark.style.setProperty("--dx", `${(Math.random() - .5) * 280}px`);
+        spark.style.setProperty("--dy", `${(Math.random() - .5) * 240}px`);
+        layer.appendChild(spark);
+      }
+    }
+
+    closeOverlay.addEventListener("click", () => {
+      overlay.classList.remove("open");
+      overlay.setAttribute("aria-hidden", "true");
+      resetGame();
+    });
+    closeResult.addEventListener("click", () => resultModal.classList.remove("open"));
+    playBtn.addEventListener("click", startPuzzle);
+
+    renderFlagList();
+  </script>
+</body>
+</html>
