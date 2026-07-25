@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Be Proud! — Pride Flag Puzzles</title>
+<style>
+  :root{
+    --bg:#101018;
+    --card:#1b1c27;
+    --card2:#22232f;
+    --ink:#f3f2f7;
+    --sub:#9997a8;
+    --line:rgba(255,255,255,.10);
+    --r1:#e40303;--r2:#ff8c00;--r3:#ffed00;--r4:#008026;--r5:#004dff;--r6:#750787;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent; overscroll-behavior:none;}
+  h1,h2,h3{margin:0;}
+
+  .rainbow{
+    background-image:linear-gradient(90deg,var(--r1),var(--r2),var(--r3),var(--r4),var(--r5),var(--r6),var(--r1));
+    background-size:250% auto;
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    animation:hue 6s linear infinite;
+  }
+  @keyframes hue{ to{ background-position:250% center; } }
+
+  header{ padding:34px 20px 10px; text-align:center; }
+  header h1{ font-size:clamp(32px,9vw,52px); font-weight:800; letter-spacing:.5px; }
+  header p{ color:var(--sub); margin-top:6px; font-size:14px; }
+
+  .grid{
+    display:grid; grid-template-columns:1fr; gap:18px;
+    padding:18px; max-width:1100px; margin:0 auto;
+  }
+  @media(min-width:620px){ .grid{ grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); } }
+
+  .card{
+    background:var(--card); border-radius:20px; overflow:hidden; cursor:pointer;
+    border:1px solid var(--line); transition:transform .15s ease, border-color .15s ease;
+  }
+  .card:active{ transform:scale(.97); }
+  .card:hover{ border-color:rgba(255,255,255,.22); }
+  .card .art{ width:100%; aspect-ratio:3/2; display:block; background:#000; }
+  .card .cap{ padding:12px 14px 16px; font-size:14.5px; font-weight:600; text-align:center; }
+
+  /* ---------- Focus overlay ---------- */
+  .focus{
+    position:fixed; inset:0; background:rgba(8,8,12,.97); z-index:50;
+    display:flex; flex-direction:column; align-items:center;
+    opacity:0; pointer-events:none; transition:opacity .22s ease;
+  }
+  .focus.open{ opacity:1; pointer-events:auto; }
+  .focus-top{
+    width:100%; display:flex; align-items:center; justify-content:space-between;
+    padding:16px 16px 8px; max-width:640px;
+  }
+  .focus-cap{ font-size:17px; font-weight:700; text-align:center; flex:1; }
+  .xbtn{
+    width:40px; height:40px; border-radius:50%; border:none; background:var(--card2);
+    color:var(--ink); font-size:20px; line-height:1; cursor:pointer; display:flex;
+    align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .xbtn:active{ background:rgba(255,255,255,.2); }
+  .spacer40{ width:40px; flex-shrink:0; }
+
+  .focus-body{
+    flex:1; width:100%; max-width:640px; display:flex; flex-direction:column;
+    align-items:center; padding:6px 18px 28px; overflow-y:auto;
+  }
+  .art-wrap{ width:100%; max-width:460px; }
+  .art-wrap svg{ width:100%; height:auto; display:block; border-radius:10px; }
+
+  .playbtn{
+    margin-top:26px; border:none; background:var(--card2); color:var(--ink);
+    padding:14px 30px; border-radius:999px; font-size:18px; font-weight:800;
+    display:flex; align-items:center; gap:10px; cursor:pointer; border:1px solid var(--line);
+  }
+  .playbtn:active{ transform:scale(.96); }
+  .tri{ width:0; height:0; border-top:9px solid transparent; border-bottom:9px solid transparent;
+    border-left:15px solid; -webkit-text-fill-color:unset; }
+  .tri.rainbow-tri{ border-left-color:#ff8c00; }
+
+  .timer{ margin-top:18px; font-variant-numeric:tabular-nums; font-size:15px; color:var(--sub);
+    letter-spacing:.5px; min-height:20px; }
+
+  .tray{
+    margin-top:18px; width:100%; max-width:460px; display:flex; flex-wrap:wrap;
+    gap:10px; justify-content:center; padding:14px; background:var(--card);
+    border-radius:16px; min-height:70px;
+  }
+  .chip{ touch-action:none; cursor:grab; filter:drop-shadow(0 3px 6px rgba(0,0,0,.5)); border-radius:8px; transition:transform .12s ease; }
+  .chip.dragging{ opacity:0; }
+  .chip.selected{ box-shadow:0 0 0 3px #fff, 0 0 16px 4px rgba(255,255,255,.55); transform:scale(1.08); border-radius:8px; }
+  .chip.miss{ animation:shake .3s ease; }
+  @keyframes shake{ 20%{transform:translateX(-5px);} 40%{transform:translateX(5px);} 60%{transform:translateX(-4px);} 80%{transform:translateX(4px);} 100%{transform:translateX(0);} }
+  .ghost{ position:fixed; z-index:200; pointer-events:none; filter:drop-shadow(0 6px 14px rgba(0,0,0,.6)); }
+
+  .hint{ color:var(--sub); font-size:13px; margin-top:10px; text-align:center; }
+
+  /* completion modal */
+  .modal-back{
+    position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:120;
+    display:flex; align-items:center; justify-content:center;
+    opacity:0; pointer-events:none; transition:opacity .2s ease;
+  }
+  .modal-back.open{ opacity:1; pointer-events:auto; }
+  .modal{
+    background:var(--card); border-radius:20px; padding:26px 24px 24px; width:min(90vw,360px);
+    position:relative; text-align:center; border:1px solid var(--line);
+  }
+  .modal .xbtn{ position:absolute; top:12px; right:12px; }
+  .modal h3{ font-size:22px; margin-bottom:4px; }
+  .stat{ margin-top:16px; }
+  .stat .lbl{ color:var(--sub); font-size:12.5px; text-transform:uppercase; letter-spacing:.06em; }
+  .stat .val{ font-size:26px; font-weight:800; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .record{ margin-top:10px; font-weight:700; font-size:14px; }
+  .again{
+    margin-top:22px; border:none; background:var(--r5); color:#fff; font-weight:700;
+    padding:12px 22px; border-radius:999px; font-size:15px; cursor:pointer; width:100%;
+  }
+
+  canvas#fw{ position:fixed; inset:0; z-index:110; pointer-events:none; }
+
+  .hidden{ display:none!important; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 class="rainbow">Be proud!</h1>
+  <p>Tap a flag. Rebuild it from memory. Beat the clock.</p>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<!-- Focus view -->
+<div class="focus" id="focus">
+  <div class="focus-top">
+    <div class="spacer40"></div>
+    <div class="focus-cap" id="focusCap"></div>
+    <button class="xbtn" id="closeFocus" aria-label="Close">✕</button>
+  </div>
+  <div class="focus-body">
+    <div class="art-wrap" id="artWrap"></div>
+
+    <button class="playbtn" id="playBtn">
+      <span class="tri rainbow-tri"></span>
+      <span class="rainbow" style="font-weight:800;">PLAY</span>
+    </button>
+
+    <div class="timer hidden" id="timer">00:00.0</div>
+    <div class="tray hidden" id="tray"></div>
+    <div class="hint hidden" id="hint">Drag a piece onto the flag — or tap a piece, then tap where it goes.</div>
+  </div>
+</div>
+
+<!-- Completion modal -->
+<div class="modal-back" id="modalBack">
+  <div class="modal">
+    <button class="xbtn" id="closeModal" aria-label="Close">✕</button>
+    <h3>🎉 Solved!</h3>
+    <div class="stat">
+      <div class="lbl">Your time</div>
+      <div class="val" id="yourTime">--</div>
+    </div>
+    <div class="stat">
+      <div class="lbl">Best time · all players</div>
+      <div class="val" id="bestTime">--</div>
+    </div>
+    <div class="record hidden rainbow" id="newRecord">New world record!</div>
+    <button class="again" id="againBtn">Play again</button>
+  </div>
+</div>
+
+<canvas id="fw" class="hidden"></canvas>
+
+<script>
+/* ============================================================
+   FLAG DATA
+   type "progress"  -> trapezoids + chevron rings + triangle + circle
+   type "stripes"    -> N plain rectangle stripes (engine ready,
+                         just not populated yet — future flags
+                         only need a data entry, no new code)
+   ============================================================ */
+
+const TIP = {x:140,y:100}; // apex point in the 300x200 viewBox
+const ROWH = 200/6;
+
+function lineX(y){ return y<=100 ? 1.4*y : 1.4*(200-y); }
+
+function stripeTrapezoid(i){
+  const y0=i*ROWH, y1=(i+1)*ROWH;
+  const x0=lineX(y0), x1=lineX(y1);
+  return [[x0,y0],[300,y0],[300,y1],[x1,y1]];
+}
+
+// Generic nested-chevron builder: given an ordered list of band colors
+// (outer -> inner) and optional explicit widths (summing to ~100; falls
+// back to equal division if omitted), returns each band's geometry.
+// All but the last band are ">" ring shapes (top+bottom slivers); the
+// last/innermost band is a solid triangle since nothing nests inside it.
+function chevronBands(chevronColors, widths){
+  const n = chevronColors.length;
+  const w = (widths && widths.length===n) ? widths : new Array(n).fill(100/n);
+  let cum = 0;
+  return chevronColors.map((color,i)=>{
+    const hhOuter = 100 - cum;
+    cum += w[i];
+    const hhInner = 100 - cum;
+    if(i === n-1){
+      return {id:'chev'+i, color, kind:'solid', hh:hhOuter};
+    }
+    return {id:'chev'+i, color, kind:'ring', hhOuter, hhInner};
+  });
+}
+function bandTopSliver(b){ return [[0,100-b.hhOuter],[140,100],[0,100-b.hhInner]]; }
+function bandBottomSliver(b){ return [[0,100+b.hhOuter],[140,100],[0,100+b.hhInner]]; }
+function solidTriPoly(b){ return [[0,100-b.hh],[140,100],[0,100+b.hh]]; }
+
+function pts(arr){ return arr.map(p=>p.join(',')).join(' '); }
+
+const FLAGS = [
+  { id:'progress', name:'New Progress Pride Flag', type:'progress',
+    stripes:['#e40303','#ff8c00','#ffed00','#00e600','#0038ff','#732982'],
+    chevronColors:['#ffd800','#000000','#784f17','#5bcefa','#f5a9b8','#ffffff'],
+    chevronWidths:[34,16,14,14,12,10],
+    circle:{fill:'#ffd800', ring:'#7a00c8', cx:42, cy:100, r:23} },
+
+  { id:'progressclassic', name:'Progress Pride Flag', type:'progress',
+    stripes:['#e40303','#ff8c00','#ffed00','#00a651','#0047ff','#732982'],
+    chevronColors:['#000000','#784f17','#5bcefa','#f5a9b8','#ffffff'] },
+
+  { id:'sixcolor', name:'6-Color Pride Flag', type:'stripes',
+    stripes:['#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787'] },
+
+  { id:'gilbert', name:'Gilbert Pride Flag', type:'stripes',
+    stripes:['#fd69b3','#ff0000','#ff8d07','#fffc06','#038d00','#00c2c2','#400379','#8e010d'] },
+
+  { id:'philly', name:'Philadelphia Pride Flag', type:'stripes',
+    stripes:['#000000','#784f17','#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787'] },
+
+  { id:'intersex', name:'Intersex Flag', type:'circle',
+    background:'#ffd800', circleColor:'#7902aa' },
+
+  { id:'bisexual', name:'Bisexual Flag', type:'stripes',
+    stripes:['#d60270','#d60270','#9b4f96','#0038a8','#0038a8'] },
+
+  { id:'lesbian', name:'Lesbian Flag', type:'stripes',
+    stripes:['#d52d00','#ef7627','#ff9a56','#ffffff','#d162a4','#b55690','#a30262'] },
+
+  { id:'gaymen', name:'Gay Men\u2019s Pride Flag', type:'stripes',
+    stripes:['#078d70','#26ceaa','#98e8c1','#ffffff','#7bade2','#5049cc','#3d1a78'] },
+
+  { id:'bigender', name:'Bigender Pride Flag', type:'stripes',
+    stripes:['#c479a2','#eda5cd','#d5c7e8','#ffffff','#9ac7e8','#6d82d1'] },
+
+  { id:'genderflux', name:'Genderflux Pride Flag', type:'stripes',
+    stripes:['#f47694','#f1a3b9','#cecece','#7ae1f5','#3dcdfa','#fef48c'] },
+
+  { id:'demiboy', name:'Demiboy Pride Flag', type:'stripes',
+    stripes:['#7e7e7e','#c3c3c3','#9ad9f2','#ffffff','#9ad9f2','#c3c3c3','#7e7e7e'] },
+
+  { id:'transgender', name:'Transgender Flag', type:'stripes',
+    stripes:['#5bcefa','#f5a9b8','#ffffff','#f5a9b8','#5bcefa'] },
+
+  { id:'nonbinary', name:'Nonbinary Flag', type:'stripes',
+    stripes:['#fcf434','#ffffff','#9c59d1','#000000'] },
+
+  { id:'asexual', name:'Asexual Flag', type:'stripes',
+    stripes:['#000000','#a3a3a3','#ffffff','#800080'] },
+
+  { id:'pansexual', name:'Pansexual Flag', type:'stripes',
+    stripes:['#ff218c','#ffd800','#21b1ff'] },
+
+  { id:'abrosexual', name:'Abrosexual Flag', type:'stripes',
+    stripes:['#46d294','#9fe6c3','#ffffff','#f7a8c4','#ee1766'] },
+
+  { id:'heterosexual', name:'Heterosexual Pride Flag', type:'stripes',
+    stripes:['#000000','#ffffff','#000000','#ffffff','#000000','#ffffff'] },
+
+  { id:'maverique', name:'Maverique Pride Flag', type:'stripes',
+    stripes:['#fff344','#ffffff','#f49622'] },
+
+  { id:'graysexual', name:'Graysexual Pride Flag', type:'stripes',
+    stripes:['#740194','#a4a4a4','#ffffff','#a4a4a4','#740194'] },
+
+  { id:'genderqueer', name:'Gender Queer Pride Flag', type:'stripes',
+    stripes:['#b57edc','#ffffff','#4a8123'] }
+];
+
+/* ============================================================
+   ART RENDERING  (solved / thumbnail look — same for grid card,
+   the pre-play preview, and the post-solve reveal)
+   ============================================================ */
+
+function progressArtSVG(flag){
+  let s = `<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">`;
+  flag.stripes.forEach((c,i)=>{
+    s += `<polygon points="${pts(stripeTrapezoid(i))}" fill="${c}"/>`;
+  });
+  const bands = chevronBands(flag.chevronColors, flag.chevronWidths);
+  bands.forEach(b=>{
+    if(b.kind==='ring'){
+      s += `<polygon points="${pts(bandTopSliver(b))}" fill="${b.color}"/>`;
+      s += `<polygon points="${pts(bandBottomSliver(b))}" fill="${b.color}"/>`;
+    } else {
+      s += `<polygon points="${pts(solidTriPoly(b))}" fill="${b.color}"/>`;
+    }
+  });
+  if(flag.circle){
+    const c = flag.circle;
+    s += `<circle cx="${c.cx}" cy="${c.cy}" r="${c.r}" fill="${c.fill}" stroke="${c.ring}" stroke-width="6"/>`;
+  }
+  s += `</svg>`;
+  return s;
+}
+
+function stripesArtSVG(flag){
+  const n = flag.stripes.length;
+  let s = `<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">`;
+  flag.stripes.forEach((c,i)=>{
+    s += `<rect x="0" y="${i*200/n}" width="300" height="${200/n}" fill="${c}"/>`;
+  });
+  s += `</svg>`;
+  return s;
+}
+
+function circleArtSVG(flag){
+  return `<svg viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="300" height="200" fill="${flag.background}"/>
+    <circle cx="150" cy="100" r="55" fill="none" stroke="${flag.circleColor}" stroke-width="22"/>
+  </svg>`;
+}
+
+function flagArtSVG(flag){
+  if(flag.type==='progress') return progressArtSVG(flag);
+  if(flag.type==='stripes') return stripesArtSVG(flag);
+  if(flag.type==='circle') return circleArtSVG(flag);
+  return '';
+}
+
+/* ============================================================
+   GRID
+   ============================================================ */
+const gridEl = document.getElementById('grid');
+FLAGS.forEach(f=>{
+  const card = document.createElement('div');
+  card.className='card';
+  card.innerHTML = `<div class="art">${flagArtSVG(f)}</div><div class="cap">${f.name}</div>`;
+  card.addEventListener('click',()=>openFocus(f.id));
+  gridEl.appendChild(card);
+});
+
+/* ============================================================
+   FOCUS VIEW
+   ============================================================ */
+const focusEl = document.getElementById('focus');
+const focusCap = document.getElementById('focusCap');
+const artWrap = document.getElementById('artWrap');
+const playBtn = document.getElementById('playBtn');
+const timerEl = document.getElementById('timer');
+const trayEl = document.getElementById('tray');
+const hintEl = document.getElementById('hint');
+
+let currentFlag=null, boardSVG=null, slots=[], pieces=[], solvedCount=0, totalPieces=0;
+let timerStart=null, timerInterval=null, timerRunning=false;
+
+function openFocus(id){
+  currentFlag = FLAGS.find(f=>f.id===id);
+  focusCap.textContent = currentFlag.name;
+  artWrap.innerHTML = flagArtSVG(currentFlag);
+  playBtn.classList.remove('hidden');
+  timerEl.classList.add('hidden');
+  trayEl.classList.add('hidden');
+  hintEl.classList.add('hidden');
+  trayEl.innerHTML='';
+  focusEl.classList.add('open');
+}
+function closeFocusView(){
+  stopTimer();
+  focusEl.classList.remove('open');
+  currentFlag=null;
+}
+document.getElementById('closeFocus').addEventListener('click', closeFocusView);
+
+/* ============================================================
+   BUILD PUZZLE
+   ============================================================ */
+playBtn.addEventListener('click', startGame);
+
+function startGame(){
+  playBtn.classList.add('hidden');
+  timerEl.classList.remove('hidden');
+  timerEl.textContent='00:00.0';
+  trayEl.classList.remove('hidden');
+  hintEl.classList.remove('hidden');
+  selectedChip=null; selectedPieceDef=null;
+
+  if(currentFlag.type==='progress') buildProgressPuzzle(currentFlag);
+  else if(currentFlag.type==='stripes') buildStripesPuzzle(currentFlag);
+  else if(currentFlag.type==='circle') buildCirclePuzzle(currentFlag);
+  timerRunning=false; timerStart=null;
+  clearInterval(timerInterval);
+}
+
+function renderBoardSVG(){
+  let s = `<svg id="boardSVG" viewBox="0 0 300 200" xmlns="http://www.w3.org/2000/svg">`;
+  if(currentFlag.type==='circle'){
+    s += `<rect x="0" y="0" width="300" height="200" fill="${currentFlag.background}"/>`;
+  }
+  slots.forEach(sl=>{
+    if(sl.shape==='poly'){
+      sl.polys.forEach(p=>{
+        s += `<polygon data-slot="${sl.id}" points="${pts(p)}" fill="rgba(255,255,255,.05)" stroke="rgba(255,255,255,.35)" stroke-dasharray="3 3" stroke-width="1"/>`;
+      });
+    } else if(sl.shape==='circle'){
+      s += `<circle data-slot="${sl.id}" cx="${sl.cx}" cy="${sl.cy}" r="${sl.r}" fill="${currentFlag.type==='circle' ? 'none' : 'rgba(255,255,255,.05)'}" stroke="rgba(255,255,255,.5)" stroke-dasharray="3 3" stroke-width="${currentFlag.type==='circle' ? 22 : 1}"/>`;
+    }
+  });
+  s += `</svg>`;
+  artWrap.innerHTML = s;
+  boardSVG = document.getElementById('boardSVG');
+
+  boardSVG.addEventListener('pointerdown', (e)=>{
+    if(!selectedChip) return;
+    e.preventDefault();
+    const p = svgPointFromClient(e.clientX, e.clientY);
+    const chip = selectedChip, pieceDef = selectedPieceDef;
+    attemptPlace(pieceDef, chip, p.x, p.y, ()=>{ flashMiss(chip); });
+  });
+}
+
+function buildStripesPuzzle(flag){
+  solvedCount=0; slots=[]; pieces=[];
+  const n = flag.stripes.length, rowH = 200/n;
+  flag.stripes.forEach((c,i)=>{
+    const y0=i*rowH, y1=(i+1)*rowH;
+    slots.push({id:'s'+i, shape:'poly', polys:[[[0,y0],[300,y0],[300,y1],[0,y1]]], color:c});
+  });
+  totalPieces = slots.length;
+  renderBoardSVG();
+
+  const pieceDefs = flag.stripes.map((c,i)=>({targetId:'s'+i, shape:'rect', color:c}));
+  shuffle(pieceDefs);
+  trayEl.innerHTML='';
+  pieceDefs.forEach(p=>{
+    const chip = document.createElement('div');
+    chip.className='chip';
+    chip.dataset.target = p.targetId;
+    chip.innerHTML = chipSVG(p);
+    trayEl.appendChild(chip);
+    attachDrag(chip, p);
+  });
+}
+
+function buildCirclePuzzle(flag){
+  solvedCount=0; slots=[]; pieces=[];
+  slots.push({id:'c0', shape:'circle', cx:150, cy:100, r:55, color:flag.circleColor});
+  totalPieces = slots.length;
+  renderBoardSVG();
+
+  const pieceDefs = [{targetId:'c0', shape:'circle-ring', color:flag.circleColor}];
+  trayEl.innerHTML='';
+  pieceDefs.forEach(p=>{
+    const chip = document.createElement('div');
+    chip.className='chip';
+    chip.dataset.target = p.targetId;
+    chip.innerHTML = chipSVG(p);
+    trayEl.appendChild(chip);
+    attachDrag(chip, p);
+  });
+}
+
+function buildProgressPuzzle(flag){
+  solvedCount=0;
+  slots=[]; pieces=[];
+
+  const bands = chevronBands(flag.chevronColors, flag.chevronWidths);
+
+  // define slots: shape + hit-test geometry + target color
+  flag.stripes.forEach((c,i)=>{
+    slots.push({id:'stripe'+i, shape:'poly', polys:[stripeTrapezoid(i)], color:c});
+  });
+  bands.forEach(b=>{
+    if(b.kind==='ring'){
+      slots.push({id:b.id, shape:'poly', polys:[bandTopSliver(b),bandBottomSliver(b)], color:b.color});
+    } else {
+      slots.push({id:b.id, shape:'poly', polys:[solidTriPoly(b)], color:b.color});
+    }
+  });
+  if(flag.circle){
+    slots.push({id:'circle', shape:'circle', cx:flag.circle.cx, cy:flag.circle.cy, r:flag.circle.r, color:flag.circle.fill});
+  }
+
+  totalPieces = slots.length;
+  renderBoardSVG();
+
+  // build pieces (shuffled)
+  const pieceDefs = [
+    ...flag.stripes.map((c,i)=>({targetId:'stripe'+i, shape:'trapezoid', color:c})),
+    ...bands.map(b=>({targetId:b.id, shape: b.kind==='ring' ? 'chevron' : 'triangle', color:b.color}))
+  ];
+  if(flag.circle){
+    pieceDefs.push({targetId:'circle', shape:'circle', color:flag.circle.fill, ring:flag.circle.ring});
+  }
+  shuffle(pieceDefs);
+
+  trayEl.innerHTML='';
+  pieceDefs.forEach((p,idx)=>{
+    const chip = document.createElement('div');
+    chip.className='chip';
+    chip.dataset.target = p.targetId;
+    chip.innerHTML = chipSVG(p);
+    trayEl.appendChild(chip);
+    attachDrag(chip, p);
+  });
+}
+
+function chipSVG(p){
+  if(p.shape==='rect'){
+    return `<svg width="52" height="34" viewBox="0 0 60 40"><rect x="4" y="4" width="52" height="32" fill="${p.color}"/></svg>`;
+  }
+  if(p.shape==='circle-ring'){
+    return `<svg width="46" height="46" viewBox="0 0 60 60"><circle cx="30" cy="30" r="21" fill="none" stroke="${p.color}" stroke-width="9"/></svg>`;
+  }
+  if(p.shape==='trapezoid'){
+    return `<svg width="52" height="38" viewBox="0 0 60 40"><polygon points="8,4 52,4 52,36 20,36" fill="${p.color}"/></svg>`;
+  }
+  if(p.shape==='chevron'){
+    return `<svg width="42" height="42" viewBox="0 0 60 60">
+      <polygon points="8,6 48,30 8,20" fill="${p.color}"/>
+      <polygon points="8,54 48,30 8,40" fill="${p.color}"/>
+    </svg>`;
+  }
+  if(p.shape==='triangle'){
+    return `<svg width="42" height="42" viewBox="0 0 60 60"><polygon points="8,16 8,44 48,30" fill="${p.color}" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/></svg>`;
+  }
+  if(p.shape==='circle'){
+    return `<svg width="40" height="40" viewBox="0 0 60 60"><circle cx="30" cy="30" r="19" fill="${p.color}" stroke="${p.ring}" stroke-width="6"/></svg>`;
+  }
+  return '';
+}
+
+function shuffle(arr){
+  for(let i=arr.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [arr[i],arr[j]]=[arr[j],arr[i]];
+  }
+}
+
+/* ============================================================
+   DRAG + DROP  (pointer events; geometric hit-testing against
+   real slot polygons/circle via SVG coordinate conversion)
+   ============================================================ */
+
+function svgPointFromClient(clientX, clientY){
+  const pt = boardSVG.createSVGPoint();
+  pt.x = clientX; pt.y = clientY;
+  const ctm = boardSVG.getScreenCTM().inverse();
+  return pt.matrixTransform(ctm);
+}
+
+function pointInPoly(px,py,poly){
+  let inside=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const [xi,yi]=poly[i], [xj,yj]=poly[j];
+    const hit = ((yi>py)!==(yj>py)) && (px < (xj-xi)*(py-yi)/(yj-yi)+xi);
+    if(hit) inside=!inside;
+  }
+  return inside;
+}
+
+function findSlotAt(px,py){
+  for(const sl of slots){
+    if(sl.solved) continue;
+    if(sl.shape==='poly'){
+      if(sl.polys.some(p=>pointInPoly(px,py,p))) return sl;
+    } else if(sl.shape==='circle'){
+      const d = Math.hypot(px-sl.cx, py-sl.cy);
+      if(d<=sl.r) return sl;
+    }
+  }
+  return null;
+}
+
+let selectedChip = null;
+let selectedPieceDef = null;
+
+function clearSelection(){
+  if(selectedChip) selectedChip.classList.remove('selected');
+  selectedChip = null;
+  selectedPieceDef = null;
+}
+
+function attemptPlace(pieceDef, chipEl, svgX, svgY, onFail){
+  const slot = findSlotAt(svgX, svgY);
+  if(slot && slot.id===pieceDef.targetId){
+    slot.solved = true;
+    paintSlot(slot);
+    chipEl.remove();
+    solvedCount++;
+    if(chipEl===selectedChip) clearSelection();
+    if(solvedCount>=totalPieces) onSolved();
+    return true;
+  }
+  if(onFail) onFail();
+  return false;
+}
+
+function flashMiss(el){
+  el.classList.add('miss');
+  setTimeout(()=>el.classList.remove('miss'), 300);
+}
+
+function attachDrag(chip, pieceDef){
+  chip.addEventListener('pointerdown', (e)=>{
+    e.preventDefault();
+    if(!timerRunning) startTimer();
+
+    const startX = e.clientX, startY = e.clientY;
+    const rect = chip.getBoundingClientRect();
+    const offX = e.clientX - rect.left, offY = e.clientY - rect.top;
+    let ghost = null;
+    let dragging = false;
+    const THRESHOLD = 8;
+
+    function ensureGhost(){
+      ghost = chip.cloneNode(true);
+      ghost.className='ghost';
+      ghost.style.width = rect.width+'px';
+      ghost.style.height = rect.height+'px';
+      ghost.style.left = rect.left+'px';
+      ghost.style.top = rect.top+'px';
+      document.body.appendChild(ghost);
+      chip.classList.add('dragging');
+    }
+
+    function move(ev){
+      if(!dragging){
+        if(Math.hypot(ev.clientX-startX, ev.clientY-startY) < THRESHOLD) return;
+        dragging = true;
+        clearSelection();
+        ensureGhost();
+      }
+      ghost.style.left = (ev.clientX-offX)+'px';
+      ghost.style.top = (ev.clientY-offY)+'px';
+    }
+    function up(ev){
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerup',up);
+
+      if(!dragging){
+        // tap, not a drag: toggle selection for click-to-place
+        if(selectedChip===chip){
+          clearSelection();
+        } else {
+          clearSelection();
+          selectedChip = chip;
+          selectedPieceDef = pieceDef;
+          chip.classList.add('selected');
+        }
+        return;
+      }
+
+      const p = svgPointFromClient(ev.clientX, ev.clientY);
+      const ok = attemptPlace(pieceDef, chip, p.x, p.y, ()=>{
+        ghost.style.transition='left .25s ease, top .25s ease';
+        ghost.style.left = rect.left+'px';
+        ghost.style.top = rect.top+'px';
+        setTimeout(()=>{ ghost.remove(); chip.classList.remove('dragging'); }, 260);
+      });
+      if(ok) ghost.remove();
+    }
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
+
+function paintSlot(slot){
+  const els = boardSVG.querySelectorAll(`[data-slot="${slot.id}"]`);
+  els.forEach(el=>{
+    if(currentFlag.type==='circle' && el.tagName==='circle'){
+      el.setAttribute('fill','none');
+      el.setAttribute('stroke', slot.color);
+      el.setAttribute('stroke-width', 22);
+      el.removeAttribute('stroke-dasharray');
+    } else {
+      el.setAttribute('fill', slot.color);
+      el.setAttribute('stroke','none');
+    }
+  });
+}
+
+/* ============================================================
+   TIMER
+   ============================================================ */
+function startTimer(){
+  timerRunning=true;
+  timerStart=performance.now();
+  timerInterval=setInterval(()=>{
+    timerEl.textContent = formatTime(performance.now()-timerStart);
+  },100);
+}
+function stopTimer(){
+  timerRunning=false;
+  clearInterval(timerInterval);
+}
+function formatTime(ms){
+  const s = ms/1000;
+  const m = Math.floor(s/60);
+  const sec = (s%60).toFixed(1);
+  return `${String(m).padStart(2,'0')}:${sec.padStart(4,'0')}`;
+}
+
+/* ============================================================
+   SOLVE -> fireworks -> reveal -> modal (+ global best via
+   window.storage, shared across everyone)
+   ============================================================ */
+async function onSolved(){
+  const finalMs = performance.now()-timerStart;
+  stopTimer();
+  trayEl.classList.add('hidden');
+  hintEl.classList.add('hidden');
+
+  fireworks();
+
+  setTimeout(async ()=>{
+    artWrap.innerHTML = flagArtSVG(currentFlag);
+    await showCompletion(finalMs);
+  }, 900);
+}
+
+async function showCompletion(finalMs){
+  const key = 'best_'+currentFlag.id;
+  let best=null;
+  try{
+    const res = await window.storage.get(key, true);
+    if(res && res.value) best = JSON.parse(res.value).ms;
+  }catch(e){ best=null; }
+
+  let newRecord=false;
+  if(best===null || finalMs<best){
+    newRecord = true;
+    try{ await window.storage.set(key, JSON.stringify({ms:finalMs}), true); }catch(e){}
+    best = finalMs;
+  }
+
+  document.getElementById('yourTime').textContent = formatTime(finalMs);
+  document.getElementById('bestTime').textContent = formatTime(best);
+  document.getElementById('newRecord').classList.toggle('hidden', !newRecord);
+  document.getElementById('modalBack').classList.add('open');
+}
+
+document.getElementById('closeModal').addEventListener('click', ()=>{
+  document.getElementById('modalBack').classList.remove('open');
+  closeFocusView();
+});
+document.getElementById('againBtn').addEventListener('click', ()=>{
+  document.getElementById('modalBack').classList.remove('open');
+  playBtn.classList.remove('hidden');
+  timerEl.classList.add('hidden');
+  artWrap.innerHTML = flagArtSVG(currentFlag);
+});
+
+/* ============================================================
+   FIREWORKS
+   ============================================================ */
+const fwCanvas = document.getElementById('fw');
+const fwCtx = fwCanvas.getContext('2d');
+const palette = ['#e40303','#ff8c00','#ffed00','#008026','#004dff','#750787','#ffffff'];
+
+function fireworks(){
+  fwCanvas.width = innerWidth; fwCanvas.height = innerHeight;
+  fwCanvas.classList.remove('hidden');
+  let particles=[];
+  function burst(x,y){
+    for(let i=0;i<40;i++){
+      const ang = Math.random()*Math.PI*2;
+      const speed = 2+Math.random()*5;
+      particles.push({
+        x,y, vx:Math.cos(ang)*speed, vy:Math.sin(ang)*speed,
+        life:1, color:palette[Math.floor(Math.random()*palette.length)]
+      });
+    }
+  }
+  burst(innerWidth*0.3, innerHeight*0.35);
+  burst(innerWidth*0.7, innerHeight*0.3);
+  burst(innerWidth*0.5, innerHeight*0.45);
+
+  let frame=0;
+  function tick(){
+    frame++;
+    fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height);
+    particles.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy; p.vy+=0.05; p.life-=0.018;
+      fwCtx.globalAlpha = Math.max(p.life,0);
+      fwCtx.fillStyle = p.color;
+      fwCtx.beginPath();
+      fwCtx.arc(p.x,p.y,3,0,Math.PI*2);
+      fwCtx.fill();
+    });
+    particles = particles.filter(p=>p.life>0);
+    if(frame<130) requestAnimationFrame(tick);
+    else { fwCtx.clearRect(0,0,fwCanvas.width,fwCanvas.height); fwCanvas.classList.add('hidden'); }
+  }
+  tick();
+}
+</script>
+</body>
+</html>
